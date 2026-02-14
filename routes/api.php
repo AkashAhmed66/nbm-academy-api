@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\LessonController;
 use App\Http\Controllers\Api\EnrollmentController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\ProgressController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
