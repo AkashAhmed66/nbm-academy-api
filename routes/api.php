@@ -1,29 +1,89 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\CourseController;
+use App\Http\Controllers\Api\SectionController;
+use App\Http\Controllers\Api\LessonController;
+use App\Http\Controllers\Api\EnrollmentController;
+use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\ProgressController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/register', [AuthController::class, 'register'])->name('register');
-Route::post('/login', [AuthController::class, 'login'])->name('login');
+// Public routes
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/login', [AuthController::class, 'login']);
 
+// Public course browsing
+Route::get('/categories', [CategoryController::class, 'index']);
+Route::get('/categories/{id}', [CategoryController::class, 'show']);
+Route::get('/courses', [CourseController::class, 'index']);
+Route::get('/courses/{id}', [CourseController::class, 'show']);
+Route::get('/courses/{id}/reviews', [ReviewController::class, 'index']);
 
+// Protected routes (requires authentication)
 Route::middleware('auth:api')->group(function () {
 
-    Route::get('/hello', function () {
-        return response()->json(['message' => 'Hello, World!']);
-    });
-
+    // User profile
     Route::get('/profile', function (Request $request) {
         return $request->user();
     });
 
-    Route::middleware('role:admin')->get('/admin-only', function () {
-        return response()->json(['message' => 'Admin access granted']);
+    // Category management (Admin/Superadmin only)
+    Route::middleware(['role:admin|superadmin'])->group(function () {
+        Route::post('/categories', [CategoryController::class, 'store']);
+        Route::put('/categories/{id}', [CategoryController::class, 'update']);
+        Route::delete('/categories/{id}', [CategoryController::class, 'destroy']);
     });
 
-    Route::middleware('permission:view users')->get('/users', function () {
-        return 'Users list';
+    // Course management for Instructors
+    Route::middleware(['role:instructor|admin|superadmin'])->group(function () {
+        Route::get('/my-courses', [CourseController::class, 'myCourses']);
+        Route::post('/courses', [CourseController::class, 'store']);
+        Route::put('/courses/{id}', [CourseController::class, 'update']);
+        Route::delete('/courses/{id}', [CourseController::class, 'destroy']);
+        Route::post('/courses/{id}/submit', [CourseController::class, 'submitForApproval']);
+
+        // Section management
+        Route::get('/courses/{courseId}/sections', [SectionController::class, 'index']);
+        Route::post('/sections', [SectionController::class, 'store']);
+        Route::put('/sections/{id}', [SectionController::class, 'update']);
+        Route::delete('/sections/{id}', [SectionController::class, 'destroy']);
+
+        // Lesson management
+        Route::get('/sections/{sectionId}/lessons', [LessonController::class, 'index']);
+        Route::post('/lessons', [LessonController::class, 'store']);
+        Route::put('/lessons/{id}', [LessonController::class, 'update']);
+        Route::delete('/lessons/{id}', [LessonController::class, 'destroy']);
+
+        // Instructor stats
+        Route::get('/courses/{courseId}/stats', [EnrollmentController::class, 'courseStats']);
     });
+
+    // Course approval (Admin/Superadmin only)
+    Route::middleware(['role:admin|superadmin'])->group(function () {
+        Route::get('/courses/pending/all', [CourseController::class, 'pending']);
+        Route::post('/courses/{id}/approve', [CourseController::class, 'approve']);
+        Route::post('/courses/{id}/reject', [CourseController::class, 'reject']);
+
+        // Admin review management
+        Route::delete('/admin/reviews/{id}', [ReviewController::class, 'adminDestroy']);
+    });
+
+    // Enrollment (User, Instructor, Admin, Superadmin)
+    Route::post('/enroll', [EnrollmentController::class, 'enroll']);
+    Route::get('/my-enrollments', [EnrollmentController::class, 'myCourses']);
+    Route::get('/enrollments/{courseId}', [EnrollmentController::class, 'show']);
+
+    // Reviews (Enrolled users only)
+    Route::post('/reviews', [ReviewController::class, 'store']);
+    Route::put('/reviews/{id}', [ReviewController::class, 'update']);
+    Route::delete('/reviews/{id}', [ReviewController::class, 'destroy']);
+
+    // Progress tracking
+    Route::post('/progress/complete-lesson', [ProgressController::class, 'markLessonComplete']);
+    Route::get('/progress/course/{courseId}', [ProgressController::class, 'getCourseProgress']);
+    Route::get('/progress/my-progress', [ProgressController::class, 'myProgress']);
 
 });
 

@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\LessonProgress;
+use App\Models\Enrollment;
+use App\Models\Lesson;
+use App\Models\Course;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+class ProgressController extends Controller
+{
+    // Mark lesson as completed
+    public function markLessonComplete(Request $request)
+    {
+        $request->validate([
+            'lesson_id' => 'required|exists:lessons,id',
+        ]);
+
+        $lesson = Lesson::findOrFail($request->lesson_id);
+        $section = $lesson->section;
+        $course = $section->course;
+
+        // Check if user is enrolled
+        $enrollment = Enrollment::where('user_id', Auth::id())
+            ->where('course_id', $course->id)
+            ->first();
+
+        if (!$enrollment) {
+            return response()->json(['message' => 'Not enrolled in this course'], 403);
+        }
+
+        // Mark lesson as complete
+        $progress = LessonProgress::updateOrCreate(
+            [
+                'user_id' => Auth::id(),
+                'lesson_id' => $request->lesson_id,
+            ],
+            [
+                'completed' => true,
+                'completed_at' => now(),
+            ]
+        );
+
+        // Update course progress
+        $this->updateCourseProgress($enrollment, $course);
+
+        return response()->json([
+            'message' => 'Lesson marked as complete',
+            'progress' => $progress,
+            'course_progress' => $enrollment->fresh()->progress
+        ]);
+    }
+
+    // Get user's progress for a course
+    public function getCourseProgress($courseId)
+    {
+        $enrollment = Enrollment::where('user_id', Auth::id())
+            ->where('course_id', $courseId)
+            ->firstOrFail();
+
+        $course = Course::with(['sections.lessons'])->findOrFail($courseId);
+
+        // Get all lesson IDs for this course
+        $allLessonIds = [];
+        foreach ($course->sections as $section) {
+            foreach ($section->lessons as $lesson) {
+                $allLessonIds[] = $lesson->id;
+            }
+        }
+
+        // Get completed lessons
+        $completedLessons = LessonProgress::where('user_id', Auth::id())
+            ->whereIn('lesson_id', $allLessonIds)
+            ->where('completed', true)
+            ->pluck('lesson_id')
+            ->toArray();
+
+        return response()->json([
+            'enrollment' => $enrollment,
+            'total_lessons' => count($allLessonIds),
+            'completed_lessons' => count($completedLessons),
+            'progress_percentage' => $enrollment->progress,
+            'completed_lesson_ids' => $completedLessons,
+        ]);
+    }
+
+    // Get user's progress for all enrolled courses
+    public function myProgress()
+    {
+        $enrollments = Enrollment::with('course')
+            ->where('user_id', Auth::id())
+            ->get();
+
+        $progressData = [];
+        foreach ($enrollments as $enrollment) {
+            $course = $enrollment->course;
+
+            // Count total lessons
+            $totalLessons = DB::table('lessons')
+                ->join('sections', 'lessons.section_id', '=', 'sections.id')
+                ->where('sections.course_id', $course->id)
+                ->count();
+
+            // Count completed lessons
+            $completedLessons = LessonProgress::where('user_id', Auth::id())
+                ->whereHas('lesson.section', function($q) use ($course) {
+                    $q->where('course_id', $course->id);
+                })
+                ->where('completed', true)
+                ->count();
+
+            $progressData[] = [
+                'course' => $course,
+                'enrollment' => $enrollment,
+                'total_lessons' => $totalLessons,
+                'completed_lessons' => $completedLessons,
+                'progress_percentage' => $enrollment->progress,
+            ];
+        }
+
+        return response()->json($progressData);
+    }
+
+    // Helper: Update course progress percentage
+    private function updateCourseProgress($enrollment, $course)
+    {
+        // Count total lessons
+        $totalLessons = DB::table('lessons')
+            ->join('sections', 'lessons.section_id', '=', 'sections.id')
+            ->where('sections.course_id', $course->id)
+            ->count();
+
+        if ($totalLessons == 0) {
+            return;
+        }
+
+        // Count completed lessons
+        $completedLessons = LessonProgress::where('user_id', $enrollment->user_id)
+            ->whereHas('lesson.section', function($q) use ($course) {
+                $q->where('course_id', $course->id);
+            })
+            ->where('completed', true)
+            ->count();
+
+        $progress = round(($completedLessons / $totalLessons) * 100);
+
+        $enrollment->update([
+            'progress' => $progress,
+            'completed_at' => $progress >= 100 ? now() : null,
+        ]);
+    }
+}

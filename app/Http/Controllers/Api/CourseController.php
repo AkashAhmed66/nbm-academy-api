@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Course;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Auth;
+
+class CourseController extends Controller
+{
+    // Get all published courses (public)
+    public function index(Request $request)
+    {
+        $query = Course::with(['instructor', 'category'])
+            ->where('status', 'published');
+
+        // Filter by category
+        if ($request->has('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        // Filter by level
+        if ($request->has('level')) {
+            $query->where('level', $request->level);
+        }
+
+        // Search by title or description
+        if ($request->has('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        $courses = $query->paginate(12);
+
+        return response()->json($courses);
+    }
+
+    // Get single course with sections and lessons
+    public function show($id)
+    {
+        $course = Course::with([
+            'instructor',
+            'category',
+            'sections.lessons',
+            'reviews.user'
+        ])->findOrFail($id);
+
+        // Calculate average rating
+        $course->average_rating = $course->averageRating();
+        $course->total_students = $course->totalStudents();
+
+        return response()->json($course);
+    }
+
+    // Get instructor's courses
+    public function myCourses()
+    {
+        $courses = Course::with(['category'])
+            ->where('instructor_id', Auth::id())
+            ->get();
+
+        return response()->json($courses);
+    }
+
+    // Create course (Instructor only)
+    public function store(Request $request)
+    {
+        $request->validate([
+            'category_id' => 'required|exists:categories,id',
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'what_you_will_learn' => 'nullable|string',
+            'requirements' => 'nullable|string',
+            'price' => 'required|numeric|min:0',
+            'level' => 'required|in:beginner,intermediate,advanced',
+            'thumbnail' => 'nullable|string',
+            'preview_video' => 'nullable|string',
+        ]);
+
+        $course = Course::create([
+            'instructor_id' => Auth::id(),
+            'category_id' => $request->category_id,
+            'title' => $request->title,
+            'slug' => Str::slug($request->title) . '-' . time(),
+            'description' => $request->description,
+            'what_you_will_learn' => $request->what_you_will_learn,
+            'requirements' => $request->requirements,
+            'price' => $request->price,
+            'level' => $request->level,
+            'status' => 'draft',
+            'thumbnail' => $request->thumbnail,
+            'preview_video' => $request->preview_video,
+        ]);
+
+        return response()->json($course, 201);
+    }
+
+    // Update course (Instructor only - own courses)
+    public function update(Request $request, $id)
+    {
+        $course = Course::where('id', $id)
+            ->where('instructor_id', Auth::id())
+            ->firstOrFail();
+
+        $request->validate([
+            'category_id' => 'required|exists:categories,id',
+            'title' => 'required|string|max:255',
+            'description' => 'required|string',
+            'what_you_will_learn' => 'nullable|string',
+            'requirements' => 'nullable|string',
+            'price' => 'required|numeric|min:0',
+            'level' => 'required|in:beginner,intermediate,advanced',
+            'thumbnail' => 'nullable|string',
+            'preview_video' => 'nullable|string',
+        ]);
+
+        $course->update([
+            'category_id' => $request->category_id,
+            'title' => $request->title,
+            'slug' => Str::slug($request->title) . '-' . $course->id,
+            'description' => $request->description,
+            'what_you_will_learn' => $request->what_you_will_learn,
+            'requirements' => $request->requirements,
+            'price' => $request->price,
+            'level' => $request->level,
+            'thumbnail' => $request->thumbnail,
+            'preview_video' => $request->preview_video,
+        ]);
+
+        return response()->json($course);
+    }
+
+    // Submit course for approval
+    public function submitForApproval($id)
+    {
+        $course = Course::where('id', $id)
+            ->where('instructor_id', Auth::id())
+            ->firstOrFail();
+
+        if ($course->status !== 'draft') {
+            return response()->json(['message' => 'Course already submitted'], 400);
+        }
+
+        $course->update(['status' => 'pending']);
+
+        return response()->json(['message' => 'Course submitted for approval', 'course' => $course]);
+    }
+
+    // Approve course (Admin only)
+    public function approve($id)
+    {
+        $course = Course::findOrFail($id);
+        $course->update(['status' => 'published']);
+
+        return response()->json(['message' => 'Course approved and published', 'course' => $course]);
+    }
+
+    // Reject course (Admin only)
+    public function reject(Request $request, $id)
+    {
+        $course = Course::findOrFail($id);
+        $course->update(['status' => 'rejected']);
+
+        return response()->json(['message' => 'Course rejected', 'course' => $course]);
+    }
+
+    // Delete course
+    public function destroy($id)
+    {
+        $course = Course::where('id', $id)
+            ->where('instructor_id', Auth::id())
+            ->firstOrFail();
+
+        $course->delete();
+
+        return response()->json(['message' => 'Course deleted successfully']);
+    }
+
+    // Get all pending courses (Admin only)
+    public function pending()
+    {
+        $courses = Course::with(['instructor', 'category'])
+            ->where('status', 'pending')
+            ->get();
+
+        return response()->json($courses);
+    }
+}

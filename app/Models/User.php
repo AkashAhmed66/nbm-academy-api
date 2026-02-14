@@ -48,4 +48,32 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    // Instructor relationships
+    public function teachingCourses()
+    {
+        return $this->hasMany(Course::class, 'instructor_id');
+    }
+
+    // Student relationships
+    public function enrollments()
+    {
+        return $this->hasMany(Enrollment::class);
+    }
+
+    public function enrolledCourses()
+    {
+        return $this->belongsToMany(Course::class, 'enrollments');
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    public function lessonProgress()
+    {
+        return $this->hasMany(LessonProgress::class);
+    }
 }
+
