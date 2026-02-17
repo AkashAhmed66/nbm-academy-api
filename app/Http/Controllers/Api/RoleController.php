@@ -18,7 +18,27 @@ class RoleController extends Controller
         $roles = Role::with('permissions')
             ->paginate($perPage);
 
-        return response()->json($roles);
+        $columns = [
+            ['key' => 'id', 'label' => 'ID', 'type' => 'integer'],
+            ['key' => 'name', 'label' => 'Name', 'type' => 'string'],
+            ['key' => 'guard_name', 'label' => 'Guard Name', 'type' => 'string'],
+            ['key' => 'created_at', 'label' => 'Created At', 'type' => 'datetime'],
+            ['key' => 'updated_at', 'label' => 'Updated At', 'type' => 'datetime'],
+            ['key' => 'permissions', 'label' => 'Permissions', 'type' => 'array'],
+        ];
+
+        return response()->json([
+            'columns' => $columns,
+            'data' => $roles->items(),
+            'pagination' => [
+                'current_page' => $roles->currentPage(),
+                'last_page' => $roles->lastPage(),
+                'per_page' => $roles->perPage(),
+                'total' => $roles->total(),
+                'from' => $roles->firstItem(),
+                'to' => $roles->lastItem(),
+            ]
+        ]);
     }
 
     /**

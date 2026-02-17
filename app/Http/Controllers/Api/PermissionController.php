@@ -16,7 +16,26 @@ class PermissionController extends Controller
         $perPage = $request->get('per_page', 15);
         $permissions = Permission::paginate($perPage);
 
-        return response()->json($permissions);
+        $columns = [
+            ['key' => 'id', 'label' => 'ID', 'type' => 'integer'],
+            ['key' => 'name', 'label' => 'Name', 'type' => 'string'],
+            ['key' => 'guard_name', 'label' => 'Guard Name', 'type' => 'string'],
+            ['key' => 'created_at', 'label' => 'Created At', 'type' => 'datetime'],
+            ['key' => 'updated_at', 'label' => 'Updated At', 'type' => 'datetime'],
+        ];
+
+        return response()->json([
+            'columns' => $columns,
+            'data' => $permissions->items(),
+            'pagination' => [
+                'current_page' => $permissions->currentPage(),
+                'last_page' => $permissions->lastPage(),
+                'per_page' => $permissions->perPage(),
+                'total' => $permissions->total(),
+                'from' => $permissions->firstItem(),
+                'to' => $permissions->lastItem(),
+            ]
+        ]);
     }
 
     /**

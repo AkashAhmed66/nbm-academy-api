@@ -19,7 +19,28 @@ class UserController extends Controller
         $users = User::with('roles', 'permissions')
             ->paginate($perPage);
 
-        return response()->json($users);
+        $columns = [
+            ['key' => 'id', 'label' => 'ID', 'type' => 'integer'],
+            ['key' => 'name', 'label' => 'Name', 'type' => 'string'],
+            ['key' => 'email', 'label' => 'Email', 'type' => 'string'],
+            ['key' => 'email_verified_at', 'label' => 'Email Verified At', 'type' => 'datetime'],
+            ['key' => 'created_at', 'label' => 'Created At', 'type' => 'datetime'],
+            ['key' => 'updated_at', 'label' => 'Updated At', 'type' => 'datetime'],
+            ['key' => 'roles', 'label' => 'Roles', 'type' => 'array'],
+        ];
+
+        return response()->json([
+            'columns' => $columns,
+            'data' => $users->items(),
+            'pagination' => [
+                'current_page' => $users->currentPage(),
+                'last_page' => $users->lastPage(),
+                'per_page' => $users->perPage(),
+                'total' => $users->total(),
+                'from' => $users->firstItem(),
+                'to' => $users->lastItem(),
+            ]
+        ]);
     }
 
     /**
