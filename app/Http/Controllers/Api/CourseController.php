@@ -58,11 +58,14 @@ class CourseController extends Controller
     }
 
     // Get instructor's courses
-    public function myCourses()
+    public function myCourses(Request $request)
     {
+        $perPage = $request->input('per_page', 15);
+
         $courses = Course::with(['category'])
             ->where('instructor_id', Auth::id())
-            ->get();
+            ->orderBy('created_at', 'desc')
+            ->paginate($perPage);
 
         return response()->json($courses);
     }
@@ -182,11 +185,14 @@ class CourseController extends Controller
     }
 
     // Get all pending courses (Admin only)
-    public function pending()
+    public function pending(Request $request)
     {
+        $perPage = $request->input('per_page', 15);
+
         $courses = Course::with(['instructor', 'category'])
             ->where('status', 'pending')
-            ->get();
+            ->orderBy('created_at', 'desc')
+            ->paginate($perPage);
 
         return response()->json($courses);
     }

@@ -10,11 +10,13 @@ use Illuminate\Support\Str;
 class CategoryController extends Controller
 {
     // Get all categories
-    public function index()
+    public function index(Request $request)
     {
+        $perPage = $request->input('per_page', 15);
+
         $categories = Category::where('is_active', true)
             ->withCount('courses')
-            ->get();
+            ->paginate($perPage);
 
         return response()->json($categories);
     }

@@ -11,12 +11,14 @@ use Illuminate\Support\Facades\Auth;
 class EnrollmentController extends Controller
 {
     // Get user's enrolled courses
-    public function myCourses()
+    public function myCourses(Request $request)
     {
+        $perPage = $request->input('per_page', 12);
+
         $enrollments = Enrollment::with(['course.instructor', 'course.category'])
             ->where('user_id', Auth::id())
             ->orderBy('enrolled_at', 'desc')
-            ->get();
+            ->paginate($perPage);
 
         return response()->json($enrollments);
     }

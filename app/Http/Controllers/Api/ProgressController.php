@@ -89,11 +89,13 @@ class ProgressController extends Controller
     }
 
     // Get user's progress for all enrolled courses
-    public function myProgress()
+    public function myProgress(Request $request)
     {
+        $perPage = $request->input('per_page', 10);
+
         $enrollments = Enrollment::with('course')
             ->where('user_id', Auth::id())
-            ->get();
+            ->paginate($perPage);
 
         $progressData = [];
         foreach ($enrollments as $enrollment) {
@@ -122,7 +124,17 @@ class ProgressController extends Controller
             ];
         }
 
-        return response()->json($progressData);
+        return response()->json([
+            'data' => $progressData,
+            'pagination' => [
+                'current_page' => $enrollments->currentPage(),
+                'last_page' => $enrollments->lastPage(),
+                'per_page' => $enrollments->perPage(),
+                'total' => $enrollments->total(),
+                'from' => $enrollments->firstItem(),
+                'to' => $enrollments->lastItem(),
+            ]
+        ]);
     }
 
     // Helper: Update course progress percentage

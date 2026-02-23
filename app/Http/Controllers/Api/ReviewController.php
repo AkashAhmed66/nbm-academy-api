@@ -11,12 +11,14 @@ use Illuminate\Support\Facades\Auth;
 class ReviewController extends Controller
 {
     // Get all reviews for a course
-    public function index($courseId)
+    public function index(Request $request, $courseId)
     {
+        $perPage = $request->input('per_page', 10);
+
         $reviews = Review::with('user')
             ->where('course_id', $courseId)
             ->orderBy('created_at', 'desc')
-            ->get();
+            ->paginate($perPage);
 
         return response()->json($reviews);
     }
