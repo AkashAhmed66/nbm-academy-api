@@ -7,6 +7,7 @@ use App\Models\Course;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class CourseController extends Controller
 {
@@ -15,6 +16,8 @@ class CourseController extends Controller
     {
         $query = Course::with(['instructor', 'category'])
             ->where('status', 'published');
+
+        $user = Auth::guard('api')->user();
 
         // Filter by category
         if ($request->has('category_id')) {
@@ -37,6 +40,16 @@ class CourseController extends Controller
 
         $courses = $query->paginate(12);
 
+        $favoriteCourseIds = [];
+        if ($user) {
+            $favoriteCourseIds = $user->favoriteCourses()->pluck('courses.id')->toArray();
+        }
+
+        $courses->getCollection()->transform(function ($course) use ($favoriteCourseIds) {
+            $course->is_favorited = in_array($course->id, $favoriteCourseIds, true);
+            return $course;
+        });
+
         return response()->json($courses);
     }
 
@@ -53,6 +66,11 @@ class CourseController extends Controller
         // Calculate average rating
         $course->average_rating = $course->averageRating();
         $course->total_students = $course->totalStudents();
+
+        $user = Auth::guard('api')->user();
+        $course->is_favorited = $user
+            ? $user->favoriteCourses()->where('course_id', $course->id)->exists()
+            : false;
 
         return response()->json($course);
     }
@@ -81,9 +99,11 @@ class CourseController extends Controller
             'requirements' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'level' => 'required|in:beginner,intermediate,advanced',
-            'thumbnail' => 'nullable|string',
+            'thumbnail' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
             'preview_video' => 'nullable|string',
         ]);
+
+        $thumbnailPath = $request->file('thumbnail')->store('courses/thumbnails', 'public');
 
         $course = Course::create([
             'instructor_id' => Auth::id(),
@@ -96,7 +116,7 @@ class CourseController extends Controller
             'price' => $request->price,
             'level' => $request->level,
             'status' => 'draft',
-            'thumbnail' => $request->thumbnail,
+            'thumbnail' => $thumbnailPath,
             'preview_video' => $request->preview_video,
         ]);
 
@@ -118,9 +138,18 @@ class CourseController extends Controller
             'requirements' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'level' => 'required|in:beginner,intermediate,advanced',
-            'thumbnail' => 'nullable|string',
+            'thumbnail' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
             'preview_video' => 'nullable|string',
         ]);
+
+        $thumbnailPath = $course->getRawOriginal('thumbnail');
+        if ($request->hasFile('thumbnail')) {
+            if ($thumbnailPath && !str_starts_with($thumbnailPath, 'http://') && !str_starts_with($thumbnailPath, 'https://')) {
+                Storage::disk('public')->delete($thumbnailPath);
+            }
+
+            $thumbnailPath = $request->file('thumbnail')->store('courses/thumbnails', 'public');
+        }
 
         $course->update([
             'category_id' => $request->category_id,
@@ -131,7 +160,7 @@ class CourseController extends Controller
             'requirements' => $request->requirements,
             'price' => $request->price,
             'level' => $request->level,
-            'thumbnail' => $request->thumbnail,
+            'thumbnail' => $thumbnailPath,
             'preview_video' => $request->preview_video,
         ]);
 
@@ -178,6 +207,11 @@ class CourseController extends Controller
         $course = Course::where('id', $id)
             ->where('instructor_id', Auth::id())
             ->firstOrFail();
+
+        $thumbnailPath = $course->getRawOriginal('thumbnail');
+        if ($thumbnailPath && !str_starts_with($thumbnailPath, 'http://') && !str_starts_with($thumbnailPath, 'https://')) {
+            Storage::disk('public')->delete($thumbnailPath);
+        }
 
         $course->delete();
 

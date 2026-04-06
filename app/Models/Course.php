@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Course extends Model
 {
@@ -60,6 +61,11 @@ class Course extends Model
         return $this->belongsToMany(User::class, 'enrollments');
     }
 
+    public function favoritedBy()
+    {
+        return $this->belongsToMany(User::class, 'favorites')->withTimestamps();
+    }
+
     public function averageRating()
     {
         return $this->reviews()->avg('rating');
@@ -68,5 +74,18 @@ class Course extends Model
     public function totalStudents()
     {
         return $this->enrollments()->count();
+    }
+
+    public function getThumbnailAttribute($value)
+    {
+        if (!$value) {
+            return null;
+        }
+
+        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://') || str_starts_with($value, '/storage/')) {
+            return $value;
+        }
+
+        return Storage::url($value);
     }
 }

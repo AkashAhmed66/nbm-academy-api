@@ -8,6 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Passport\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
+use Illuminate\Support\Facades\Storage;
 
 
 class User extends Authenticatable
@@ -30,6 +31,13 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'phone',
+        'bio',
+        'avatar',
+        'facebook_url',
+        'twitter_url',
+        'linkedin_url',
+        'github_url',
         'password',
     ];
 
@@ -54,6 +62,19 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function getAvatarAttribute($value)
+    {
+        if (!$value) {
+            return null;
+        }
+
+        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://') || str_starts_with($value, '/storage/')) {
+            return $value;
+        }
+
+        return Storage::url($value);
     }
 
     // Instructor relationships
@@ -81,6 +102,11 @@ class User extends Authenticatable
     public function lessonProgress()
     {
         return $this->hasMany(LessonProgress::class);
+    }
+
+    public function favoriteCourses()
+    {
+        return $this->belongsToMany(Course::class, 'favorites')->withTimestamps();
     }
 }
 

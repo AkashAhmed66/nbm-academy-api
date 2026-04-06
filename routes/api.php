@@ -11,7 +11,9 @@ use App\Http\Controllers\Api\ProgressController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\PermissionController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\InstructorApplicationController;
+use App\Http\Controllers\Api\FavoriteController;
+use App\Http\Controllers\Api\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 // Public routes
@@ -24,14 +26,14 @@ Route::get('/categories/{id}', [CategoryController::class, 'show']);
 Route::get('/courses', [CourseController::class, 'index']);
 Route::get('/courses/{id}', [CourseController::class, 'show']);
 Route::get('/courses/{id}/reviews', [ReviewController::class, 'index']);
+    Route::post('/instructor-applications', [InstructorApplicationController::class, 'store']);
 
 // Protected routes (requires authentication)
 Route::middleware('auth:api')->group(function () {
 
     // User profile
-    Route::get('/profile', function (Request $request) {
-        return $request->user();
-    });
+    Route::get('/profile', [ProfileController::class, 'show']);
+    Route::post('/profile', [ProfileController::class, 'update']);
 
     // Category management (Admin/Superadmin only)
     Route::middleware(['role:admin|superadmin'])->group(function () {
@@ -91,6 +93,11 @@ Route::middleware('auth:api')->group(function () {
         Route::post('/courses/{id}/approve', [CourseController::class, 'approve']);
         Route::post('/courses/{id}/reject', [CourseController::class, 'reject']);
 
+        Route::get('/instructor-applications', [InstructorApplicationController::class, 'index']);
+        Route::get('/instructor-applications/{id}', [InstructorApplicationController::class, 'show']);
+        Route::patch('/instructor-applications/{id}', [InstructorApplicationController::class, 'update']);
+        Route::delete('/instructor-applications/{id}', [InstructorApplicationController::class, 'destroy']);
+
         // Admin review management
         Route::delete('/admin/reviews/{id}', [ReviewController::class, 'adminDestroy']);
     });
@@ -99,6 +106,11 @@ Route::middleware('auth:api')->group(function () {
     Route::post('/enroll', [EnrollmentController::class, 'enroll']);
     Route::get('/my-enrollments', [EnrollmentController::class, 'myCourses']);
     Route::get('/enrollments/{courseId}', [EnrollmentController::class, 'show']);
+
+    // Favorites
+    Route::get('/favorites', [FavoriteController::class, 'index']);
+    Route::post('/favorites/{courseId}', [FavoriteController::class, 'store']);
+    Route::delete('/favorites/{courseId}', [FavoriteController::class, 'destroy']);
 
     // Reviews (Enrolled users only)
     Route::post('/reviews', [ReviewController::class, 'store']);
