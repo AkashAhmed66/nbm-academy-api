@@ -8,16 +8,33 @@ use Illuminate\Support\Facades\Storage;
 
 class ProfileController extends Controller
 {
+    private function normalizeAvatarUrl(?string $avatarPath): ?string
+    {
+        if (!$avatarPath) {
+            return null;
+        }
+
+        if (str_starts_with($avatarPath, 'http://') || str_starts_with($avatarPath, 'https://')) {
+            return $avatarPath;
+        }
+
+        $normalizedPath = preg_replace('#^/?storage/#', '', $avatarPath) ?? $avatarPath;
+
+        return asset(Storage::url($normalizedPath));
+    }
+
     private function transformUser($user): array
     {
+        $avatarPath = $user->avatar;
+
         return [
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'bio' => $user->bio,
-            'avatar' => $user->avatar,
-            'avatar_url' => $user->avatar,
+            'avatar' => $avatarPath,
+            'avatar_url' => $this->normalizeAvatarUrl($avatarPath),
             'facebook_url' => $user->facebook_url,
             'twitter_url' => $user->twitter_url,
             'linkedin_url' => $user->linkedin_url,
