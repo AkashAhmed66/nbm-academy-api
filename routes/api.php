@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\LessonController;
 use App\Http\Controllers\Api\EnrollmentController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\ProgressController;
+use App\Http\Controllers\Api\CertificateController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\PermissionController;
@@ -121,6 +122,11 @@ Route::middleware('auth:api')->group(function () {
     Route::post('/progress/complete-lesson', [ProgressController::class, 'markLessonComplete']);
     Route::get('/progress/course/{courseId}', [ProgressController::class, 'getCourseProgress']);
     Route::get('/progress/my-progress', [ProgressController::class, 'myProgress']);
+
+    // Certificates
+    Route::get('/certificates', [CertificateController::class, 'index']);
+    Route::get('/certificates/{courseId}', [CertificateController::class, 'show']);
+    Route::get('/certificates/{courseId}/download', [CertificateController::class, 'download']);
 
 });
 

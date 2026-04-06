@@ -7,12 +7,17 @@ use App\Models\LessonProgress;
 use App\Models\Enrollment;
 use App\Models\Lesson;
 use App\Models\Course;
+use App\Services\CertificateService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class ProgressController extends Controller
 {
+    public function __construct(private readonly CertificateService $certificateService)
+    {
+    }
+
     // Mark lesson as completed
     public function markLessonComplete(Request $request)
     {
@@ -47,6 +52,10 @@ class ProgressController extends Controller
 
         // Update course progress
         $this->updateCourseProgress($enrollment, $course);
+
+        if ((int) $enrollment->fresh()->progress >= 100) {
+            $this->certificateService->ensureForCourse(Auth::user(), $course);
+        }
 
         return response()->json([
             'message' => 'Lesson marked as complete',
@@ -164,5 +173,9 @@ class ProgressController extends Controller
             'progress' => $progress,
             'completed_at' => $progress >= 100 ? now() : null,
         ]);
+
+        if ($progress >= 100) {
+            $this->certificateService->ensureForCourse($enrollment->user, $course);
+        }
     }
 }

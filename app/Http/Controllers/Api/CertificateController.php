@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Certificate;
+use App\Models\Course;
+use App\Services\CertificateService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+
+class CertificateController extends Controller
+{
+    public function __construct(private readonly CertificateService $certificateService)
+    {
+    }
+
+    private function transform(Certificate $certificate): array
+    {
+        return [
+            'id' => $certificate->id,
+            'user_id' => $certificate->user_id,
+            'course_id' => $certificate->course_id,
+            'certificate_number' => $certificate->certificate_number,
+            'issued_at' => optional($certificate->issued_at)->toIso8601String(),
+            'pdf_path' => $certificate->pdf_path,
+            'pdf_url' => $certificate->pdf_url,
+            'download_url' => url("/api/certificates/{$certificate->course_id}/download"),
+            'user' => [
+                'id' => $certificate->user->id,
+                'name' => $certificate->user->name,
+                'email' => $certificate->user->email,
+            ],
+            'course' => [
+                'id' => $certificate->course->id,
+                'title' => $certificate->course->title,
+                'slug' => $certificate->course->slug,
+                'instructor' => [
+                    'id' => $certificate->course->instructor?->id,
+                    'name' => $certificate->course->instructor?->name,
+                ],
+            ],
+        ];
+    }
+
+    public function index(Request $request)
+    {
+        $certificates = Certificate::with(['course.instructor', 'user'])
+            ->where('user_id', Auth::id())
+            ->latest('issued_at')
+            ->get()
+            ->map(fn (Certificate $certificate) => $this->transform($certificate));
+
+        return response()->json(['data' => $certificates]);
+    }
+
+    public function show(int $courseId)
+    {
+        $course = Course::with('instructor')->findOrFail($courseId);
+
+        $enrollment = Auth::user()->enrollments()->where('course_id', $courseId)->firstOrFail();
+        if ((int) $enrollment->progress < 100) {
+            return response()->json(['message' => 'Certificate is available after course completion.'], 404);
+        }
+
+        $certificate = $this->certificateService->ensureForCourse(Auth::user(), $course);
+
+        return response()->json(['data' => $this->transform($certificate)]);
+    }
+
+    public function download(int $courseId)
+    {
+        $course = Course::findOrFail($courseId);
+
+        $enrollment = Auth::user()->enrollments()->where('course_id', $courseId)->firstOrFail();
+        if ((int) $enrollment->progress < 100) {
+            return response()->json(['message' => 'Certificate is available after course completion.'], 404);
+        }
+
+        $certificate = $this->certificateService->ensureForCourse(Auth::user(), $course);
+
+        if (!$certificate->pdf_path || !Storage::disk('public')->exists($certificate->pdf_path)) {
+            return response()->json(['message' => 'Certificate file is missing.'], 404);
+        }
+
+        return response()->download(
+            Storage::disk('public')->path($certificate->pdf_path),
+            'certificate-' . $certificate->certificate_number . '.pdf'
+        );
+    }
+}

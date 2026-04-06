@@ -104,6 +104,11 @@ class User extends Authenticatable
         return $this->hasMany(LessonProgress::class);
     }
 
+    public function certificates()
+    {
+        return $this->hasMany(Certificate::class);
+    }
+
     public function favoriteCourses()
     {
         return $this->belongsToMany(Course::class, 'favorites')->withTimestamps();

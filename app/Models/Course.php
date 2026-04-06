@@ -56,6 +56,11 @@ class Course extends Model
         return $this->hasMany(Review::class);
     }
 
+    public function certificates()
+    {
+        return $this->hasMany(Certificate::class);
+    }
+
     public function students()
     {
         return $this->belongsToMany(User::class, 'enrollments');
