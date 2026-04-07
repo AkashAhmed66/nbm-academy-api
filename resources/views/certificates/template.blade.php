@@ -14,111 +14,111 @@
         html, body {
             margin: 0;
             padding: 0;
-            width: 100%;
-            height: 100%;
-            font-family: DejaVu Sans, Arial, sans-serif;
+            width: 297mm;
+            height: 210mm;
+            font-family: Georgia, 'Times New Roman', serif;
             color: #13244a;
         }
 
         .certificate {
             position: relative;
-            width: 100vw;
-            height: 100vh;
+            width: 297mm;
+            height: 210mm;
             overflow: hidden;
         }
 
         .background {
             position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
+            top: 0;
+            left: 0;
+            width: 297mm;
+            height: 210mm;
+            display: block;
+            z-index: 0;
         }
 
         .content {
             position: absolute;
-            inset: 0;
-            padding: 70px 80px 55px;
+            top: 36mm;
+            left: 24mm;
+            right: 24mm;
+            bottom: 24mm;
             text-align: center;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
+            z-index: 1;
         }
 
         .title {
             margin: 0;
-            font-size: 42px;
+            font-size: 28pt;
             font-weight: 700;
             letter-spacing: 1px;
             color: #13244a;
+            font-family: 'Times New Roman', Georgia, serif;
         }
 
         .subtitle {
-            margin: 18px 0 0;
-            font-size: 18px;
+            margin: 8mm 0 0;
+            font-size: 14pt;
             color: #42506a;
         }
 
         .name {
-            margin: 18px 0 0;
-            font-size: 30px;
+            margin: 6mm 0 0;
+            font-size: 24pt;
             font-weight: 700;
             color: #0e1e44;
+            word-wrap: break-word;
+            font-family: Georgia, 'Times New Roman', serif;
         }
 
         .course {
-            margin: 10px 0 0;
-            font-size: 24px;
+            margin: 5mm 0 0;
+            font-size: 18pt;
             font-weight: 600;
             color: #13244a;
+            word-wrap: break-word;
+            font-family: Georgia, 'Times New Roman', serif;
         }
 
-        .meta {
-            margin-top: 60px;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            width: 100%;
-            font-size: 14px;
+        .issued {
+            margin-top: 8mm;
+            font-size: 12pt;
             color: #42506a;
         }
 
+        .meta {
+            margin-top: 18mm;
+            display: table;
+            width: 100%;
+            table-layout: fixed;
+        }
+
         .meta-block {
-            width: 30%;
+            display: table-cell;
+            width: 33.3333%;
             text-align: center;
+            vertical-align: top;
+            font-size: 11pt;
+            color: #42506a;
         }
 
         .line {
             width: 100%;
             height: 1px;
             background: #13244a;
-            margin-bottom: 10px;
+            margin: 0 0 4mm;
         }
 
         .cert-number {
             position: absolute;
-            bottom: 45px;
-            right: 70px;
-            font-size: 12px;
+            bottom: 18mm;
+            right: 22mm;
+            font-size: 10pt;
             color: #6b7280;
         }
 
-        .logo-badge {
-            position: absolute;
-            top: 85px;
-            left: 95px;
-            width: 78px;
-            height: 78px;
-            border-radius: 50%;
-            border: 4px solid rgba(255,255,255,0.85);
-            box-shadow: 0 0 0 2px rgba(19,36,74,0.25);
-            background: rgba(255,255,255,0.15);
-        }
-
-        .issued {
-            margin-top: 24px;
-            font-size: 16px;
-            color: #42506a;
+        .meta-label {
+            margin: 0;
         }
     </style>
 </head>
@@ -137,18 +137,18 @@
             <div class="meta">
                 <div class="meta-block">
                     <div class="line"></div>
-                    <div>Instructor</div>
-                    <div style="margin-top: 6px; font-weight: 600; color: #13244a;">{{ $certificate->course->instructor?->name }}</div>
+                    <div class="meta-label">Instructor</div>
+                    <div style="margin-top: 4mm; font-weight: 600; color: #13244a;">{{ $certificate->course->instructor?->name }}</div>
                 </div>
                 <div class="meta-block">
                     <div class="line"></div>
-                    <div>Course ID</div>
-                    <div style="margin-top: 6px; font-weight: 600; color: #13244a;">{{ $certificate->course->id }}</div>
+                    <div class="meta-label">Course ID</div>
+                    <div style="margin-top: 4mm; font-weight: 600; color: #13244a;">{{ $certificate->course->id }}</div>
                 </div>
                 <div class="meta-block">
                     <div class="line"></div>
-                    <div>Student ID</div>
-                    <div style="margin-top: 6px; font-weight: 600; color: #13244a;">{{ $certificate->user->id }}</div>
+                    <div class="meta-label">Student ID</div>
+                    <div style="margin-top: 4mm; font-weight: 600; color: #13244a;">{{ $certificate->user->id }}</div>
                 </div>
             </div>
 
