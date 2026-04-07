@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Course;
+use App\Models\Enrollment;
+use App\Models\Review;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
@@ -79,13 +81,107 @@ class CourseController extends Controller
     public function myCourses(Request $request)
     {
         $perPage = $request->input('per_page', 15);
+        $user = $request->user();
 
-        $courses = Course::with(['category'])
-            ->where('instructor_id', Auth::id())
+        $coursesQuery = Course::with(['category', 'instructor'])
+            ->withCount('enrollments as total_students')
             ->orderBy('created_at', 'desc')
-            ->paginate($perPage);
+            ;
 
-        return response()->json($courses);
+        if (!$user->hasAnyRole(['admin', 'superadmin'])) {
+            $coursesQuery->where('instructor_id', Auth::id());
+        }
+
+        $courses = $coursesQuery->paginate($perPage);
+
+        return response()->json([
+            'data' => $courses->items(),
+            'pagination' => [
+                'current_page' => $courses->currentPage(),
+                'last_page' => $courses->lastPage(),
+                'per_page' => $courses->perPage(),
+                'total' => $courses->total(),
+                'from' => $courses->firstItem(),
+                'to' => $courses->lastItem(),
+            ],
+        ]);
+    }
+
+    public function adminAnalytics($courseId)
+    {
+        $course = Course::with(['instructor', 'category'])
+            ->withCount('enrollments as total_students')
+            ->findOrFail($courseId);
+
+        $enrollments = Enrollment::with(['user:id,name,email,phone,bio,avatar'])
+            ->where('course_id', $course->id)
+            ->orderByDesc('enrolled_at')
+            ->get();
+
+        $reviews = Review::with(['user:id,name,email,phone,bio,avatar'])
+            ->where('course_id', $course->id)
+            ->orderByDesc('created_at')
+            ->get();
+
+        $totalSales = $enrollments->count();
+        $price = (float) $course->price;
+
+        return response()->json([
+            'course' => $course,
+            'analytics' => [
+                'total_sales' => $totalSales,
+                'total_revenue' => round($totalSales * $price, 2),
+                'average_rating' => (float) ($course->averageRating() ?? 0),
+                'total_reviews' => $reviews->count(),
+                'completed_enrollments' => $enrollments->whereNotNull('completed_at')->count(),
+                'in_progress_enrollments' => $enrollments->whereNull('completed_at')->count(),
+                'average_progress' => round((float) ($enrollments->avg('progress') ?? 0), 2),
+            ],
+            'enrolled_users' => $enrollments->map(function ($enrollment) {
+                $avatar = $enrollment->user?->avatar;
+
+                if ($avatar && !str_starts_with($avatar, 'http://') && !str_starts_with($avatar, 'https://')) {
+                    $avatar = asset(Storage::url($avatar));
+                }
+
+                return [
+                    'enrollment_id' => $enrollment->id,
+                    'enrolled_at' => $enrollment->enrolled_at,
+                    'progress' => $enrollment->progress,
+                    'completed_at' => $enrollment->completed_at,
+                    'user' => [
+                        'id' => $enrollment->user?->id,
+                        'name' => $enrollment->user?->name,
+                        'email' => $enrollment->user?->email,
+                        'phone' => $enrollment->user?->phone,
+                        'bio' => $enrollment->user?->bio,
+                        'avatar_url' => $avatar,
+                    ],
+                ];
+            })->values(),
+            'reviews' => $reviews->map(function ($review) {
+                $avatar = $review->user?->avatar;
+
+                if ($avatar && !str_starts_with($avatar, 'http://') && !str_starts_with($avatar, 'https://')) {
+                    $avatar = asset(Storage::url($avatar));
+                }
+
+                return [
+                    'id' => $review->id,
+                    'rating' => $review->rating,
+                    'comment' => $review->comment,
+                    'created_at' => $review->created_at,
+                    'user' => [
+                        'id' => $review->user?->id,
+                        'name' => $review->user?->name,
+                        'email' => $review->user?->email,
+                        'phone' => $review->user?->phone,
+                        'bio' => $review->user?->bio,
+                        'avatar_url' => $avatar,
+                    ],
+                ];
+            })->values(),
+        ]);
     }
 
     // Create course (Instructor only)

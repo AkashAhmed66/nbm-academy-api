@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Enrollment;
 use App\Models\Course;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -81,5 +82,39 @@ class EnrollmentController extends Controller
         ];
 
         return response()->json($stats);
+    }
+
+    // Admin: enroll any user to any course
+    public function adminEnroll(Request $request)
+    {
+        $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'course_id' => 'required|exists:courses,id',
+        ]);
+
+        $user = User::findOrFail($request->user_id);
+        $course = Course::findOrFail($request->course_id);
+
+        $existingEnrollment = Enrollment::where('user_id', $user->id)
+            ->where('course_id', $course->id)
+            ->first();
+
+        if ($existingEnrollment) {
+            return response()->json([
+                'message' => 'This user is already enrolled in the selected course.'
+            ], 400);
+        }
+
+        $enrollment = Enrollment::create([
+            'user_id' => $user->id,
+            'course_id' => $course->id,
+            'enrolled_at' => now(),
+            'progress' => 0,
+        ]);
+
+        return response()->json([
+            'message' => 'User enrolled successfully by admin.',
+            'enrollment' => $enrollment->load(['user', 'course']),
+        ], 201);
     }
 }

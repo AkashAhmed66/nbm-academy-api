@@ -101,6 +101,8 @@ Route::middleware('auth:api')->group(function () {
 
         // Admin review management
         Route::delete('/admin/reviews/{id}', [ReviewController::class, 'adminDestroy']);
+        Route::get('/admin/courses/{courseId}/analytics', [CourseController::class, 'adminAnalytics']);
+        Route::post('/admin/enroll', [EnrollmentController::class, 'adminEnroll']);
     });
 
     // Enrollment (User, Instructor, Admin, Superadmin)
