@@ -46,21 +46,39 @@ class CertificateService
         $certificate = $certificate->loadMissing(['user', 'course.instructor']);
         $pdfPath = $this->certificatePdfPath($certificate);
 
-        Storage::disk('public')->makeDirectory('certificates');
+        try {
+            Storage::disk('public')->makeDirectory('certificates');
 
-        $backgroundPath = public_path('certificate/certificate-bg.jpg');
-        $backgroundDataUri = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($backgroundPath));
+            $backgroundPath = public_path('certificate/certificate-bg.jpg');
+            if (!file_exists($backgroundPath)) {
+                \Log::warning("Certificate background image not found at: $backgroundPath");
+                throw new \Exception("Certificate background image not found");
+            }
 
-        $pdf = Pdf::loadView('certificates.template', [
-            'certificate' => $certificate,
-            'backgroundDataUri' => $backgroundDataUri,
-        ])->setPaper('a4', 'landscape');
+            \Log::info("Starting certificate PDF generation for certificate ID: {$certificate->id}");
 
-        Storage::disk('public')->put($pdfPath, $pdf->output());
+            $backgroundDataUri = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($backgroundPath));
 
-        $certificate->update([
-            'pdf_path' => $pdfPath,
-        ]);
+            $pdf = Pdf::loadView('certificates.template', [
+                'certificate' => $certificate,
+                'backgroundDataUri' => $backgroundDataUri,
+            ])->setPaper('a4', 'landscape');
+
+            \Log::info("PDF view loaded, generating output for certificate ID: {$certificate->id}");
+            $pdfOutput = $pdf->output();
+
+            \Log::info("PDF output generated, saving to storage: $pdfPath");
+            Storage::disk('public')->put($pdfPath, $pdfOutput);
+
+            $certificate->update([
+                'pdf_path' => $pdfPath,
+            ]);
+
+            \Log::info("Certificate PDF generated successfully: $pdfPath");
+        } catch (\Exception $e) {
+            \Log::error("Certificate PDF generation failed for certificate ID {$certificate->id}: " . $e->getMessage() . "\n" . $e->getTraceAsString());
+            throw $e;
+        }
 
         return $certificate->fresh(['user', 'course.instructor']);
     }
