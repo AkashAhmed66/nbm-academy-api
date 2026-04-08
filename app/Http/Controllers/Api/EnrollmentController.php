@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Enrollment;
+use App\Models\EnrollmentRequest;
 use App\Models\Course;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -29,6 +30,9 @@ class EnrollmentController extends Controller
     {
         $request->validate([
             'course_id' => 'required|exists:courses,id',
+            'requested_email' => 'required|email|max:255',
+            'country_code' => ['required', 'string', 'max:10', 'regex:/^\+[1-9][0-9]{0,8}$/'],
+            'contact_number' => ['required', 'string', 'max:30', 'regex:/^[0-9]{6,20}$/'],
         ]);
 
         $course = Course::where('id', $request->course_id)
@@ -44,15 +48,41 @@ class EnrollmentController extends Controller
             return response()->json(['message' => 'Already enrolled in this course'], 400);
         }
 
-        $enrollment = Enrollment::create([
+        $existingPendingRequest = EnrollmentRequest::where('user_id', Auth::id())
+            ->where('course_id', $request->course_id)
+            ->where('status', 'pending')
+            ->first();
+
+        if ($existingPendingRequest) {
+            return response()->json(['message' => 'An enrollment request is already pending for this course.'], 409);
+        }
+
+        $enrollmentRequest = EnrollmentRequest::create([
             'user_id' => Auth::id(),
             'course_id' => $request->course_id,
+            'requested_email' => $request->requested_email,
+            'country_code' => $request->country_code,
+            'contact_number' => $request->contact_number,
+            'status' => 'pending',
         ]);
 
         return response()->json([
-            'message' => 'Successfully enrolled in course',
-            'enrollment' => $enrollment->load('course')
+            'message' => 'Enrollment request submitted successfully. It is pending admin approval.',
+            'request' => $enrollmentRequest->load('course')
         ], 201);
+    }
+
+    // Get enrollment requests for the authenticated user
+    public function myRequests(Request $request)
+    {
+        $perPage = (int) $request->input('per_page', 10);
+
+        $requests = EnrollmentRequest::with(['course'])
+            ->where('user_id', Auth::id())
+            ->latest()
+            ->paginate($perPage);
+
+        return response()->json($requests);
     }
 
     // Get enrollment details
@@ -116,5 +146,81 @@ class EnrollmentController extends Controller
             'message' => 'User enrolled successfully by admin.',
             'enrollment' => $enrollment->load(['user', 'course']),
         ], 201);
+    }
+
+    // Admin: list enrollment requests
+    public function adminRequests(Request $request)
+    {
+        $perPage = (int) $request->input('per_page', 15);
+        $status = $request->input('status');
+        $search = trim((string) $request->input('search', ''));
+
+        $query = EnrollmentRequest::with(['user:id,name,email', 'course:id,title', 'reviewer:id,name'])
+            ->latest();
+
+        if (in_array($status, ['pending', 'approved', 'rejected'], true)) {
+            $query->where('status', $status);
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('requested_email', 'like', "%{$search}%")
+                    ->orWhere('contact_number', 'like', "%{$search}%")
+                    ->orWhereHas('user', function ($userQuery) use ($search) {
+                        $userQuery->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('course', function ($courseQuery) use ($search) {
+                        $courseQuery->where('title', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        return response()->json($query->paginate($perPage));
+    }
+
+    // Admin: approve or reject enrollment request
+    public function reviewRequest(Request $request, $id)
+    {
+        $request->validate([
+            'action' => 'required|in:approve,reject',
+            'admin_note' => 'nullable|string|max:1000',
+        ]);
+
+        $enrollmentRequest = EnrollmentRequest::with(['user', 'course'])->findOrFail($id);
+
+        if ($enrollmentRequest->status !== 'pending') {
+            return response()->json([
+                'message' => 'Only pending requests can be reviewed.'
+            ], 400);
+        }
+
+        if ($request->action === 'approve') {
+            $existingEnrollment = Enrollment::where('user_id', $enrollmentRequest->user_id)
+                ->where('course_id', $enrollmentRequest->course_id)
+                ->first();
+
+            if (!$existingEnrollment) {
+                Enrollment::create([
+                    'user_id' => $enrollmentRequest->user_id,
+                    'course_id' => $enrollmentRequest->course_id,
+                    'enrolled_at' => now(),
+                    'progress' => 0,
+                ]);
+            }
+        }
+
+        $enrollmentRequest->status = $request->action === 'approve' ? 'approved' : 'rejected';
+        $enrollmentRequest->admin_note = $request->admin_note;
+        $enrollmentRequest->reviewed_by = Auth::id();
+        $enrollmentRequest->reviewed_at = now();
+        $enrollmentRequest->save();
+
+        return response()->json([
+            'message' => $request->action === 'approve'
+                ? 'Enrollment request approved successfully.'
+                : 'Enrollment request rejected successfully.',
+            'request' => $enrollmentRequest->load(['user:id,name,email', 'course:id,title', 'reviewer:id,name']),
+        ]);
     }
 }

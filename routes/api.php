@@ -107,8 +107,18 @@ Route::middleware('auth:api')->group(function () {
 
     // Enrollment (User, Instructor, Admin, Superadmin)
     Route::post('/enroll', [EnrollmentController::class, 'enroll']);
+    Route::post('/enroll-requests', [EnrollmentController::class, 'enroll']);
+    Route::get('/enroll-requests/my', [EnrollmentController::class, 'myRequests']);
     Route::get('/my-enrollments', [EnrollmentController::class, 'myCourses']);
     Route::get('/enrollments/{courseId}', [EnrollmentController::class, 'show']);
+
+    // Enrollment request management (Admin/Superadmin only)
+    Route::middleware(['permission:view enroll requests'])->group(function () {
+        Route::get('/admin/enroll-requests', [EnrollmentController::class, 'adminRequests']);
+    });
+    Route::middleware(['permission:manage enroll requests'])->group(function () {
+        Route::patch('/admin/enroll-requests/{id}', [EnrollmentController::class, 'reviewRequest']);
+    });
 
     // Favorites
     Route::get('/favorites', [FavoriteController::class, 'index']);
