@@ -28,6 +28,7 @@ Route::get('/courses', [CourseController::class, 'index']);
 Route::get('/courses/{id}', [CourseController::class, 'show']);
 Route::get('/courses/{id}/reviews', [ReviewController::class, 'index']);
     Route::post('/instructor-applications', [InstructorApplicationController::class, 'store']);
+Route::get('/public-profiles/{id}', [ProfileController::class, 'publicShow']);
 
 // Protected routes (requires authentication)
 Route::middleware('auth:api')->group(function () {
