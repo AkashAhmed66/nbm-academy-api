@@ -53,63 +53,65 @@ class RolePermissionSeeder extends Seeder
         ];
 
         foreach ($permissionNames as $permissionName) {
-            Permission::firstOrCreate(['name' => $permissionName]);
+            Permission::firstOrCreate(['name' => $permissionName, 'guard_name' => 'api']);
         }
 
+        $apiPermissions = Permission::where('guard_name', 'api')->get()->keyBy('name');
+
         // Create roles
-        $superadmin = Role::firstOrCreate(['name' => 'superadmin']);
-        $admin = Role::firstOrCreate(['name' => 'admin']);
-        $instructor = Role::firstOrCreate(['name' => 'instructor']);
-        $user = Role::firstOrCreate(['name' => 'user']);
+        $superadmin = Role::firstOrCreate(['name' => 'superadmin', 'guard_name' => 'api']);
+        $admin = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'api']);
+        $instructor = Role::firstOrCreate(['name' => 'instructor', 'guard_name' => 'api']);
+        $user = Role::firstOrCreate(['name' => 'user', 'guard_name' => 'api']);
 
         // Superadmin gets all permissions
-        $superadmin->givePermissionTo(Permission::all());
+        $superadmin->syncPermissions($apiPermissions->values());
 
         // Admin permissions
-        $admin->givePermissionTo([
-            'view categories',
-            'create categories',
-            'edit categories',
-            'delete categories',
-            'view all courses',
-            'view course analytics',
-            'admin enroll users',
-            'view enroll requests',
-            'manage enroll requests',
-            'approve courses',
-            'reject courses',
-            'view enrollments',
-            'view users',
-            'edit users',
-            'delete reviews',
-        ]);
+        $admin->syncPermissions(array_values(array_filter([
+            $apiPermissions->get('view categories'),
+            $apiPermissions->get('create categories'),
+            $apiPermissions->get('edit categories'),
+            $apiPermissions->get('delete categories'),
+            $apiPermissions->get('view all courses'),
+            $apiPermissions->get('view course analytics'),
+            $apiPermissions->get('admin enroll users'),
+            $apiPermissions->get('view enroll requests'),
+            $apiPermissions->get('manage enroll requests'),
+            $apiPermissions->get('approve courses'),
+            $apiPermissions->get('reject courses'),
+            $apiPermissions->get('view enrollments'),
+            $apiPermissions->get('view users'),
+            $apiPermissions->get('edit users'),
+            $apiPermissions->get('delete reviews'),
+        ])));
 
         // Instructor permissions
-        $instructor->givePermissionTo([
-            'view categories',
-            'view own courses',
-            'view course analytics',
-            'create courses',
-            'edit courses',
-            'delete courses',
-            'create sections',
-            'edit sections',
-            'delete sections',
-            'create lessons',
-            'edit lessons',
-            'delete lessons',
-            'view enrollments',
-        ]);
+        $instructor->syncPermissions(array_values(array_filter([
+            $apiPermissions->get('view categories'),
+            $apiPermissions->get('view own courses'),
+            $apiPermissions->get('view course analytics'),
+            $apiPermissions->get('create courses'),
+            $apiPermissions->get('edit courses'),
+            $apiPermissions->get('delete courses'),
+            $apiPermissions->get('create sections'),
+            $apiPermissions->get('edit sections'),
+            $apiPermissions->get('delete sections'),
+            $apiPermissions->get('create lessons'),
+            $apiPermissions->get('edit lessons'),
+            $apiPermissions->get('delete lessons'),
+            $apiPermissions->get('view enrollments'),
+        ])));
 
         // User permissions
-        $user->givePermissionTo([
-            'view categories',
-            'enroll courses',
-            'create enroll requests',
-            'view own enroll requests',
-            'view enrollments',
-            'create reviews',
-            'edit reviews',
-        ]);
+        $user->syncPermissions(array_values(array_filter([
+            $apiPermissions->get('view categories'),
+            $apiPermissions->get('enroll courses'),
+            $apiPermissions->get('create enroll requests'),
+            $apiPermissions->get('view own enroll requests'),
+            $apiPermissions->get('view enrollments'),
+            $apiPermissions->get('create reviews'),
+            $apiPermissions->get('edit reviews'),
+        ])));
     }
 }
