@@ -236,11 +236,20 @@ class LessonSeeder extends Seeder
             }
 
             foreach ($lessons as $lessonData) {
+                $type = $lessonData['type'];
+                $resourceType = $lessonData['resource_type'] ?? null;
+
+                if ($type === 'video') {
+                    $type = 'resource';
+                    $resourceType = 'video_link';
+                }
+
                 Lesson::create([
                     'section_id' => $section->id,
                     'title' => $lessonData['title'],
                     'content' => $lessonData['content'],
-                    'type' => $lessonData['type'],
+                    'type' => $type,
+                    'resource_type' => $resourceType,
                     'video_url' => $lessonData['video_url'],
                     'duration' => $lessonData['duration'],
                     'order' => $lessonData['order'],
