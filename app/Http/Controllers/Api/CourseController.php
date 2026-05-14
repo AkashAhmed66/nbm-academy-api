@@ -138,11 +138,7 @@ class CourseController extends Controller
                 'average_progress' => round((float) ($enrollments->avg('progress') ?? 0), 2),
             ],
             'enrolled_users' => $enrollments->map(function ($enrollment) {
-                $avatar = $enrollment->user?->avatar;
-
-                if ($avatar && !str_starts_with($avatar, 'http://') && !str_starts_with($avatar, 'https://')) {
-                    $avatar = asset(Storage::url($avatar));
-                }
+                $avatar = $enrollment->user?->getRawOriginal('avatar');
 
                 return [
                     'enrollment_id' => $enrollment->id,
@@ -160,11 +156,7 @@ class CourseController extends Controller
                 ];
             })->values(),
             'reviews' => $reviews->map(function ($review) {
-                $avatar = $review->user?->avatar;
-
-                if ($avatar && !str_starts_with($avatar, 'http://') && !str_starts_with($avatar, 'https://')) {
-                    $avatar = asset(Storage::url($avatar));
-                }
+                $avatar = $review->user?->getRawOriginal('avatar');
 
                 return [
                     'id' => $review->id,

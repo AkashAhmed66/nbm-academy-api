@@ -53,21 +53,21 @@ class Lesson extends Model
 
     public function getVideoFileUrlAttribute(): ?string
     {
-        return $this->video_file_path ? url(Storage::disk('public')->url($this->video_file_path)) : null;
+        return $this->getRawOriginal('video_file_path') ?: null;
     }
 
     public function getPdfFileUrlAttribute(): ?string
     {
-        return $this->pdf_file_path ? url(Storage::disk('public')->url($this->pdf_file_path)) : null;
+        return $this->getRawOriginal('pdf_file_path') ?: null;
     }
 
     public function getAttachmentFileUrlAttribute(): ?string
     {
-        return $this->attachment_file_path ? url(Storage::disk('public')->url($this->attachment_file_path)) : null;
+        return $this->getRawOriginal('attachment_file_path') ?: null;
     }
 
     public function getPptxFileUrlAttribute(): ?string
     {
-        return $this->pptx_file_path ? url(Storage::disk('public')->url($this->pptx_file_path)) : null;
+        return $this->getRawOriginal('pptx_file_path') ?: null;
     }
 }

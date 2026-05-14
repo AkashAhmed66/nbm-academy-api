@@ -18,12 +18,8 @@ class ProfileController extends Controller
         if (!$path) {
             return null;
         }
-
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            return $path;
-        }
-
-        return url(Storage::url($path));
+        // Return the stored path as-is (raw DB value)
+        return $path;
     }
 
     private function normalizeAvatarUrl(?string $avatarPath): ?string
@@ -31,14 +27,8 @@ class ProfileController extends Controller
         if (!$avatarPath) {
             return null;
         }
-
-        if (str_starts_with($avatarPath, 'http://') || str_starts_with($avatarPath, 'https://')) {
-            return $avatarPath;
-        }
-
-        $normalizedPath = preg_replace('#^/?storage/#', '', $avatarPath) ?? $avatarPath;
-
-        return asset(Storage::url($normalizedPath));
+        // Return the stored avatar path as-is (raw DB value)
+        return $avatarPath;
     }
 
     private function transformUser($user): array

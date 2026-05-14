@@ -82,45 +82,18 @@ class User extends Authenticatable
 
     public function getAvatarAttribute($value)
     {
-        if (!$value) {
-            return null;
-        }
-
-        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://') || str_starts_with($value, '/storage/')) {
-            return $value;
-        }
-
-        return Storage::url($value);
+        // Return the raw value stored in DB
+        return $value;
     }
 
     public function getAvatarUrlAttribute(): ?string
     {
-        $avatar = $this->getRawOriginal('avatar');
-
-        if (!$avatar) {
-            return null;
-        }
-
-        if (str_starts_with($avatar, 'http://') || str_starts_with($avatar, 'https://')) {
-            return $avatar;
-        }
-
-        return url(Storage::url($avatar));
+        return $this->getRawOriginal('avatar');
     }
 
     public function getCvFileUrlAttribute(): ?string
     {
-        $cvFilePath = $this->getRawOriginal('cv_file_path');
-
-        if (!$cvFilePath) {
-            return null;
-        }
-
-        if (str_starts_with($cvFilePath, 'http://') || str_starts_with($cvFilePath, 'https://')) {
-            return $cvFilePath;
-        }
-
-        return url(Storage::url($cvFilePath));
+        return $this->getRawOriginal('cv_file_path');
     }
 
     // Instructor relationships

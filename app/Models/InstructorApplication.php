@@ -42,6 +42,6 @@ class InstructorApplication extends Model
 
     public function getCvFileUrlAttribute(): ?string
     {
-        return $this->cv_file_path ? url(Storage::disk('public')->url($this->cv_file_path)) : null;
+        return $this->cv_file_path ?: null;
     }
 }

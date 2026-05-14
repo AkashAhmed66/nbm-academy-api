@@ -264,11 +264,16 @@ class LessonController extends Controller
 
         $normalizedQuizQuestions = $this->validateLessonTypePayload($request);
 
-        // Verify course ownership through section
+        // Verify course exists and instructor owns it
         $section = Section::findOrFail($request->section_id);
-        $course = Course::where('id', $section->course_id)
-            ->where('instructor_id', Auth::id())
-            ->firstOrFail();
+        $course = Course::find($section->course_id);
+        if (!$course) {
+            abort(404, 'Course not found.');
+        }
+
+        if ($course->instructor_id !== Auth::id()) {
+            abort(403, 'You are not authorized to manage lessons for this course.');
+        }
 
         $type = $request->type;
         $resourceType = $type === 'resource' ? $request->input('resource_type') : null;
@@ -298,11 +303,16 @@ class LessonController extends Controller
     {
         $lesson = Lesson::findOrFail($id);
 
-        // Verify course ownership
+        // Verify course exists and instructor owns it
         $section = Section::findOrFail($lesson->section_id);
-        $course = Course::where('id', $section->course_id)
-            ->where('instructor_id', Auth::id())
-            ->firstOrFail();
+        $course = Course::find($section->course_id);
+        if (!$course) {
+            abort(404, 'Course not found.');
+        }
+
+        if ($course->instructor_id !== Auth::id()) {
+            abort(403, 'You are not authorized to manage lessons for this course.');
+        }
 
         $request->validate([
             'title' => 'required|string|max:255',
@@ -382,11 +392,16 @@ class LessonController extends Controller
     {
         $lesson = Lesson::findOrFail($id);
 
-        // Verify course ownership
+        // Verify course exists and instructor owns it
         $section = Section::findOrFail($lesson->section_id);
-        $course = Course::where('id', $section->course_id)
-            ->where('instructor_id', Auth::id())
-            ->firstOrFail();
+        $course = Course::find($section->course_id);
+        if (!$course) {
+            abort(404, 'Course not found.');
+        }
+
+        if ($course->instructor_id !== Auth::id()) {
+            abort(403, 'You are not authorized to manage lessons for this course.');
+        }
 
         $this->clearLessonFiles($lesson);
 

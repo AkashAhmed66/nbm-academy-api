@@ -42,6 +42,6 @@ class Certificate extends Model
             return $this->pdf_path;
         }
 
-        return url(Storage::url($this->pdf_path));
+        return $this->pdf_path;
     }
 }

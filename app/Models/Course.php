@@ -83,14 +83,7 @@ class Course extends Model
 
     public function getThumbnailAttribute($value)
     {
-        if (!$value) {
-            return null;
-        }
-
-        if (str_starts_with($value, 'http://') || str_starts_with($value, 'https://') || str_starts_with($value, '/storage/')) {
-            return $value;
-        }
-
-        return Storage::url($value);
+        // Return the raw DB value as stored
+        return $this->getRawOriginal('thumbnail') ?: null;
     }
 }
