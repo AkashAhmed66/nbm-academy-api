@@ -139,6 +139,7 @@ Route::middleware('auth:api')->group(function () {
     // Certificates
     Route::get('/certificates', [CertificateController::class, 'index']);
     Route::get('/certificates/{courseId}', [CertificateController::class, 'show']);
+    Route::get('/certificates/{courseId}/preview', [CertificateController::class, 'preview']);
     Route::get('/certificates/{courseId}/download', [CertificateController::class, 'download']);
 
 });

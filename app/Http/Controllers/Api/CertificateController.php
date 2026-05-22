@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Enrollment;
 use App\Models\Certificate;
 use App\Models\Course;
 use App\Services\CertificateService;
@@ -59,7 +60,10 @@ class CertificateController extends Controller
     {
         $course = Course::with('instructor')->findOrFail($courseId);
 
-        $enrollment = Auth::user()->enrollments()->where('course_id', $courseId)->firstOrFail();
+        $enrollment = Enrollment::query()
+            ->where('user_id', Auth::id())
+            ->where('course_id', $courseId)
+            ->firstOrFail();
         if ((int) $enrollment->progress < 100) {
             return response()->json(['message' => 'Certificate is available after course completion.'], 404);
         }
@@ -73,7 +77,10 @@ class CertificateController extends Controller
     {
         $course = Course::findOrFail($courseId);
 
-        $enrollment = Auth::user()->enrollments()->where('course_id', $courseId)->firstOrFail();
+        $enrollment = Enrollment::query()
+            ->where('user_id', Auth::id())
+            ->where('course_id', $courseId)
+            ->firstOrFail();
         if ((int) $enrollment->progress < 100) {
             return response()->json(['message' => 'Certificate is available after course completion.'], 404);
         }
@@ -87,6 +94,33 @@ class CertificateController extends Controller
         return response()->download(
             Storage::disk('public')->path($certificate->pdf_path),
             'certificate-' . $certificate->certificate_number . '.pdf'
+        );
+    }
+
+    public function preview(int $courseId)
+    {
+        $course = Course::findOrFail($courseId);
+
+        $enrollment = Enrollment::query()
+            ->where('user_id', Auth::id())
+            ->where('course_id', $courseId)
+            ->firstOrFail();
+        if ((int) $enrollment->progress < 100) {
+            return response()->json(['message' => 'Certificate is available after course completion.'], 404);
+        }
+
+        $certificate = $this->certificateService->ensureForCourse(Auth::user(), $course);
+
+        if (!$certificate->pdf_path || !Storage::disk('public')->exists($certificate->pdf_path)) {
+            return response()->json(['message' => 'Certificate file is missing.'], 404);
+        }
+
+        return response()->file(
+            Storage::disk('public')->path($certificate->pdf_path),
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="certificate-' . $certificate->certificate_number . '.pdf"',
+            ]
         );
     }
 }

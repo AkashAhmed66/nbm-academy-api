@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Certificate;
 use App\Models\LessonProgress;
 use App\Models\Enrollment;
 use App\Models\Lesson;
@@ -10,12 +11,41 @@ use App\Models\Course;
 use App\Services\CertificateService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 
 class ProgressController extends Controller
 {
     public function __construct(private readonly CertificateService $certificateService)
     {
+    }
+
+    private function transformCertificate(Certificate $certificate): array
+    {
+        return [
+            'id' => $certificate->id,
+            'user_id' => $certificate->user_id,
+            'course_id' => $certificate->course_id,
+            'certificate_number' => $certificate->certificate_number,
+            'issued_at' => optional($certificate->issued_at)->toIso8601String(),
+            'pdf_path' => $certificate->pdf_path,
+            'pdf_url' => $certificate->pdf_url,
+            'download_url' => url("/api/certificates/{$certificate->course_id}/download"),
+            'user' => [
+                'id' => $certificate->user->id,
+                'name' => $certificate->user->name,
+                'email' => $certificate->user->email,
+            ],
+            'course' => [
+                'id' => $certificate->course->id,
+                'title' => $certificate->course->title,
+                'slug' => $certificate->course->slug,
+                'instructor' => [
+                    'id' => $certificate->course->instructor?->id,
+                    'name' => $certificate->course->instructor?->name,
+                ],
+            ],
+        ];
     }
 
     // Mark lesson as completed
@@ -53,13 +83,16 @@ class ProgressController extends Controller
         // Update course progress
         $this->updateCourseProgress($enrollment, $course);
 
+        $certificateData = null;
+
         if ((int) $enrollment->fresh()->progress >= 100) {
             try {
-                \Log::info("Attempting to generate certificate for course {$course->id} and user " . Auth::id());
-                $this->certificateService->ensureForCourse(Auth::user(), $course);
-                \Log::info("Certificate generated successfully for course {$course->id} and user " . Auth::id());
+                Log::info("Attempting to generate certificate for course {$course->id} and user " . Auth::id());
+                $certificate = $this->certificateService->ensureForCourse(Auth::user(), $course);
+                $certificateData = $this->transformCertificate($certificate);
+                Log::info("Certificate generated successfully for course {$course->id} and user " . Auth::id());
             } catch (\Exception $e) {
-                \Log::error("Certificate generation failed for course {$course->id} and user " . Auth::id() . ": " . $e->getMessage());
+                Log::error("Certificate generation failed for course {$course->id} and user " . Auth::id() . ": " . $e->getMessage());
                 // Don't throw - let the lesson completion succeed even if certificate generation fails
             }
         }
@@ -67,7 +100,8 @@ class ProgressController extends Controller
         return response()->json([
             'message' => 'Lesson marked as complete',
             'progress' => $progress,
-            'course_progress' => $enrollment->fresh()->progress
+            'course_progress' => $enrollment->fresh()->progress,
+            'certificate' => $certificateData,
         ]);
     }
 
@@ -183,11 +217,11 @@ class ProgressController extends Controller
 
         if ($progress >= 100) {
             try {
-                \Log::info("Attempting to generate certificate in updateCourseProgress for course {$course->id} and user {$enrollment->user_id}");
+                Log::info("Attempting to generate certificate in updateCourseProgress for course {$course->id} and user {$enrollment->user_id}");
                 $this->certificateService->ensureForCourse($enrollment->user, $course);
-                \Log::info("Certificate generated successfully in updateCourseProgress for course {$course->id} and user {$enrollment->user_id}");
+                Log::info("Certificate generated successfully in updateCourseProgress for course {$course->id} and user {$enrollment->user_id}");
             } catch (\Exception $e) {
-                \Log::error("Certificate generation failed in updateCourseProgress for course {$course->id} and user {$enrollment->user_id}: " . $e->getMessage());
+                Log::error("Certificate generation failed in updateCourseProgress for course {$course->id} and user {$enrollment->user_id}: " . $e->getMessage());
                 // Don't throw - let the progress update succeed even if certificate generation fails
             }
         }

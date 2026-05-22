@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
 
 class Certificate extends Model
 {
@@ -42,6 +41,6 @@ class Certificate extends Model
             return $this->pdf_path;
         }
 
-        return $this->pdf_path;
+        return asset('storage/' . ltrim($this->pdf_path, '/'));
     }
 }
