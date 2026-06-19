@@ -28,6 +28,7 @@ class CertificateController extends Controller
             'pdf_path' => $certificate->pdf_path,
             'pdf_url' => $certificate->pdf_url,
             'download_url' => url("/api/certificates/{$certificate->course_id}/download"),
+            'verification_url' => $this->certificateService->verificationUrl($certificate),
             'user' => [
                 'id' => $certificate->user->id,
                 'name' => $certificate->user->name,
@@ -122,5 +123,36 @@ class CertificateController extends Controller
                 'Content-Disposition' => 'inline; filename="certificate-' . $certificate->certificate_number . '.pdf"',
             ]
         );
+    }
+
+    /**
+     * Public certificate verification (no authentication required).
+     * Looks a certificate up by its number — used by the QR code link
+     * and the public "Verify a certificate" page.
+     */
+    public function verify(string $number)
+    {
+        $certificate = Certificate::with(['course.instructor', 'user'])
+            ->where('certificate_number', $number)
+            ->first();
+
+        if (!$certificate) {
+            return response()->json([
+                'valid' => false,
+                'message' => 'No certificate was found with this number.',
+            ], 404);
+        }
+
+        return response()->json([
+            'valid' => true,
+            'data' => [
+                'certificate_number' => $certificate->certificate_number,
+                'recipient_name' => $certificate->user->name,
+                'course_title' => $certificate->course->title,
+                'instructor_name' => $certificate->course->instructor?->name,
+                'issued_at' => optional($certificate->issued_at)->toIso8601String(),
+                'verification_url' => $this->certificateService->verificationUrl($certificate),
+            ],
+        ]);
     }
 }

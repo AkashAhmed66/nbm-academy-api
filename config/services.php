@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    /*
+    | Base URL of the React frontend. Used to build public links such as the
+    | certificate verification URL encoded inside each certificate's QR code.
+    | Falls back to APP_URL when FRONTEND_URL is not set.
+    */
+    'frontend' => [
+        'url' => env('FRONTEND_URL', env('APP_URL')),
+    ],
+
 ];

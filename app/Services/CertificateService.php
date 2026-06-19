@@ -6,6 +6,9 @@ use App\Models\Certificate;
 use App\Models\Course;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Endroid\QrCode\Builder\Builder;
+use Endroid\QrCode\ErrorCorrectionLevel;
+use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -50,18 +53,19 @@ class CertificateService
         try {
             Storage::disk('public')->makeDirectory('certificates');
 
-            $backgroundPath = public_path('certificate/certificate-bg.jpg');
-            if (file_exists($backgroundPath)) {
-                Log::info("Starting certificate PDF generation for certificate ID: {$certificate->id}");
-                $backgroundDataUri = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($backgroundPath));
-            } else {
-                Log::warning("Certificate background image not found at: $backgroundPath, using fallback background");
-                $backgroundDataUri = 'data:image/svg+xml;base64,' . base64_encode($this->fallbackBackgroundSvg());
-            }
+            Log::info("Starting certificate PDF generation for certificate ID: {$certificate->id}");
 
-            $pdf = Pdf::loadView('certificates.template', [
-                'certificate' => $certificate,
-                'backgroundDataUri' => $backgroundDataUri,
+            $pdf = Pdf::loadView('certificates.nbm-certificate', [
+                'bgUri' => $this->assetDataUri('certificate/assets/bg.png') ?? $this->fallbackBackgroundDataUri(),
+                'badgeUri' => $this->assetDataUri('certificate/assets/badge.png'),
+                'logoUri' => $this->assetDataUri('certificate/assets/logo.png'),
+                'signManagingUri' => $this->assetDataUri('certificate/assets/sign-managing.png'),
+                'signTrainingUri' => $this->assetDataUri('certificate/assets/sign-training.png'),
+                'qrUri' => $this->qrCodeDataUri($this->verificationUrl($certificate)),
+                'certificateNumber' => $certificate->certificate_number,
+                'issuedDate' => optional($certificate->issued_at)->format('j F Y') ?? now()->format('j F Y'),
+                'name' => $certificate->user->name,
+                'program' => $this->programLine($certificate),
             ])->setPaper('a4', 'landscape');
 
             Log::info("PDF view loaded, generating output for certificate ID: {$certificate->id}");
@@ -88,6 +92,72 @@ class CertificateService
         return $this->certificatePdfPath($certificate);
     }
 
+    /**
+     * Public URL (on the frontend) where this certificate can be verified.
+     * This is what the QR code on the PDF encodes.
+     */
+    public function verificationUrl(Certificate $certificate): string
+    {
+        $base = rtrim(config('services.frontend.url') ?: config('app.url'), '/');
+
+        return $base . '/verify-certificate/' . $certificate->certificate_number;
+    }
+
+    /**
+     * Sentence describing what the certificate is awarded for.
+     */
+    private function programLine(Certificate $certificate): string
+    {
+        $title = $certificate->course->title ?? 'the program';
+
+        return 'For attending the ' . $title;
+    }
+
+    /**
+     * Build a base64 data-URI for a PNG QR code encoding the given URL.
+     * Pure PHP (endroid/qr-code over the GD extension) — no external tools.
+     */
+    private function qrCodeDataUri(string $data): ?string
+    {
+        try {
+            $result = (new Builder(
+                writer: new PngWriter(),
+                data: $data,
+                errorCorrectionLevel: ErrorCorrectionLevel::Medium,
+                size: 320,
+                margin: 8,
+            ))->build();
+
+            return $result->getDataUri();
+        } catch (\Throwable $e) {
+            Log::warning('Certificate QR code generation failed: ' . $e->getMessage());
+
+            return null;
+        }
+    }
+
+    /**
+     * Read a file from public/ and return it as a base64 data-URI for dompdf.
+     */
+    private function assetDataUri(string $relativePublicPath): ?string
+    {
+        $path = public_path($relativePublicPath);
+
+        if (!is_file($path)) {
+            Log::warning("Certificate asset missing: {$path}");
+
+            return null;
+        }
+
+        $mime = match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'svg' => 'image/svg+xml',
+            default => 'image/png',
+        };
+
+        return 'data:' . $mime . ';base64,' . base64_encode((string) file_get_contents($path));
+    }
+
     private function certificatePdfPath(Certificate $certificate): string
     {
         return 'certificates/' . $certificate->certificate_number . '.pdf';
@@ -103,29 +173,25 @@ class CertificateService
         );
     }
 
-        private function fallbackBackgroundSvg(): string
-        {
-                return <<<'SVG'
+    private function fallbackBackgroundDataUri(): string
+    {
+        return 'data:image/svg+xml;base64,' . base64_encode($this->fallbackBackgroundSvg());
+    }
+
+    private function fallbackBackgroundSvg(): string
+    {
+        return <<<'SVG'
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2970 2100" width="2970" height="2100">
     <defs>
         <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#f8fafc"/>
-            <stop offset="100%" stop-color="#dbeafe"/>
-        </linearGradient>
-        <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#1d4ed8"/>
-            <stop offset="100%" stop-color="#f59e0b"/>
+            <stop offset="0%" stop-color="#fffdf6"/>
+            <stop offset="100%" stop-color="#fdf3da"/>
         </linearGradient>
     </defs>
     <rect width="2970" height="2100" fill="url(#bg)"/>
-    <rect x="80" y="80" width="2810" height="1940" rx="40" fill="none" stroke="url(#ring)" stroke-width="18"/>
-    <circle cx="1485" cy="1050" r="440" fill="#ffffff" opacity="0.75"/>
-    <circle cx="1485" cy="1050" r="320" fill="none" stroke="#1d4ed8" stroke-width="18" opacity="0.22"/>
-    <path d="M1485 690l250 150-250 150-250-150z" fill="#f59e0b" opacity="0.28"/>
-    <text x="1485" y="980" text-anchor="middle" font-family="Georgia, serif" font-size="82" fill="#1e3a8a">NBM Academy</text>
-    <text x="1485" y="1100" text-anchor="middle" font-family="Georgia, serif" font-size="120" font-weight="700" fill="#0f172a">Certificate of Completion</text>
-    <text x="1485" y="1210" text-anchor="middle" font-family="Georgia, serif" font-size="54" fill="#334155">This certificate is issued upon successful course completion</text>
+    <rect x="80" y="80" width="2810" height="1940" rx="20" fill="none" stroke="#caa64a" stroke-width="16"/>
+    <rect x="120" y="120" width="2730" height="1860" rx="14" fill="none" stroke="#e2c879" stroke-width="6"/>
 </svg>
 SVG;
-        }
+    }
 }
