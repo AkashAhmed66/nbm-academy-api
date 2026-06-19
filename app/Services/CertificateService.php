@@ -9,6 +9,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Endroid\QrCode\Builder\Builder;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\Writer\PngWriter;
+use Endroid\QrCode\Writer\SvgWriter;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -98,7 +99,17 @@ class CertificateService
      */
     public function verificationUrl(Certificate $certificate): string
     {
-        $base = rtrim(config('services.frontend.url') ?: config('app.url'), '/');
+        $base = rtrim((string) (config('services.frontend.url') ?: config('app.url')), '/');
+
+        if ($base === '' || str_contains($base, 'localhost') || str_contains($base, '127.0.0.1')) {
+            if (app()->environment('production')) {
+                Log::warning(
+                    "Certificate verification URL is using a non-production base ('{$base}'). " .
+                    'Set FRONTEND_URL in the production .env to your public frontend URL, then run ' .
+                    '`php artisan config:cache` and `php artisan certificates:regenerate`.'
+                );
+            }
+        }
 
         return $base . '/verify-certificate/' . $certificate->certificate_number;
     }
@@ -119,21 +130,25 @@ class CertificateService
      */
     private function qrCodeDataUri(string $data): ?string
     {
-        try {
-            $result = (new Builder(
-                writer: new PngWriter(),
-                data: $data,
-                errorCorrectionLevel: ErrorCorrectionLevel::Medium,
-                size: 320,
-                margin: 8,
-            ))->build();
+        // Prefer PNG (needs the GD extension); fall back to SVG (pure PHP, no GD)
+        // so the QR still renders on servers without ext-gd. dompdf renders both.
+        foreach ([PngWriter::class, SvgWriter::class] as $writerClass) {
+            try {
+                $result = (new Builder(
+                    writer: new $writerClass(),
+                    data: $data,
+                    errorCorrectionLevel: ErrorCorrectionLevel::Medium,
+                    size: 320,
+                    margin: 8,
+                ))->build();
 
-            return $result->getDataUri();
-        } catch (\Throwable $e) {
-            Log::warning('Certificate QR code generation failed: ' . $e->getMessage());
-
-            return null;
+                return $result->getDataUri();
+            } catch (\Throwable $e) {
+                Log::warning("Certificate QR code generation failed ({$writerClass}): " . $e->getMessage());
+            }
         }
+
+        return null;
     }
 
     /**
