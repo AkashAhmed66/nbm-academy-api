@@ -32,6 +32,7 @@ Route::get('/public-profiles/{id}', [ProfileController::class, 'publicShow']);
 
 // Public certificate verification (anyone can verify a certificate by its number)
 Route::get('/certificates/verify/{number}', [CertificateController::class, 'verify']);
+Route::get('/certificates/verify/{number}/pdf', [CertificateController::class, 'verifyPdf']);
 
 // Protected routes (requires authentication)
 Route::middleware('auth:api')->group(function () {

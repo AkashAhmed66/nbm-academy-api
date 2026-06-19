@@ -152,7 +152,40 @@ class CertificateController extends Controller
                 'instructor_name' => $certificate->course->instructor?->name,
                 'issued_at' => optional($certificate->issued_at)->toIso8601String(),
                 'verification_url' => $this->certificateService->verificationUrl($certificate),
+                'has_pdf' => (bool) $certificate->pdf_path,
             ],
         ]);
+    }
+
+    /**
+     * Public inline PDF for a verified certificate (no authentication required).
+     * Backs the embedded certificate preview on the verification / QR page.
+     */
+    public function verifyPdf(string $number)
+    {
+        $certificate = Certificate::with(['user', 'course.instructor'])
+            ->where('certificate_number', $number)
+            ->first();
+
+        if (!$certificate) {
+            return response()->json(['message' => 'Certificate not found.'], 404);
+        }
+
+        // Self-heal: (re)generate the PDF if it is missing on disk.
+        if (!$certificate->pdf_path || !Storage::disk('public')->exists($certificate->pdf_path)) {
+            $certificate = $this->certificateService->generatePdf($certificate);
+        }
+
+        if (!$certificate->pdf_path || !Storage::disk('public')->exists($certificate->pdf_path)) {
+            return response()->json(['message' => 'Certificate file is missing.'], 404);
+        }
+
+        return response()->file(
+            Storage::disk('public')->path($certificate->pdf_path),
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="certificate-' . $certificate->certificate_number . '.pdf"',
+            ]
+        );
     }
 }
